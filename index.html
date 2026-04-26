@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>100 天运动挑战</title>
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.3.4/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+      padding-bottom: 80px;
+    }
+    .container { max-width: 500px; margin: 0 auto; }
+    .header { text-align: center; color: white; margin-bottom: 30px; }
+    .header h1 { font-size: 28px; margin-bottom: 10px; text-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+    .header p { font-size: 14px; opacity: 0.9; }
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 15px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+    .card-title { font-size: 18px; font-weight: bold; color: #333; margin-bottom: 15px; }
+    .progress-section { text-align: center; padding: 10px 0; }
+    .day-number { font-size: 48px; font-weight: bold; color: #667eea; line-height: 1; }
+    .day-label { font-size: 14px; color: #999; margin-top: 5px; }
+    .progress-bar { height: 12px; background: #f0f0f0; border-radius: 6px; overflow: hidden; margin: 15px 0; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #667eea, #764ba2); border-radius: 6px; transition: width 0.3s ease; }
+    .progress-text { font-size: 13px; color: #666; text-align: center; }
+    .success-badge {
+      background: linear-gradient(135deg, #FFD700, #FFA500);
+      color: white;
+      padding: 15px 30px;
+      border-radius: 50px;
+      text-align: center;
+      margin: 15px 0;
+    }
+    .success-badge .icon { font-size: 32px; margin-bottom: 5px; }
+    .success-badge .text { font-size: 16px; font-weight: bold; }
+    .target-info { background: #f8f9fa; padding: 15px; border-radius: 12px; text-align: center; }
+    .target-info .text { font-size: 16px; color: #333; font-weight: bold; }
+    .target-info .sub { font-size: 13px; color: #999; margin-top: 5px; }
+    .checkin-btn {
+      width: 100%;
+      padding: 18px;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      border: none;
+      border-radius: 50px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.2s;
+      margin: 15px 0;
+    }
+    .checkin-btn:active { transform: scale(0.98); }
+    .checkin-btn:disabled { background: #ccc; cursor: not-allowed; }
+    .checkin-btn.loading { opacity: 0.8; }
+    .sport-types { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .sport-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 8px;
+      background: #f8f9fa;
+      border-radius: 12px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .sport-item.selected { background: #f0f4ff; border-color: #667eea; }
+    .sport-item .icon { font-size: 28px; margin-bottom: 5px; }
+    .sport-item .name { font-size: 12px; color: #666; }
+    .calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; padding: 10px 0; }
+    .calendar-day {
+      aspect-ratio: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #f8f9fa;
+      border-radius: 8px;
+      position: relative;
+    }
+    .calendar-day .day-num { font-size: 12px; color: #666; }
+    .calendar-day .dot { width: 8px; height: 8px; border-radius: 50%; background: #e0e0e0; margin-top: 4px; }
+    .calendar-day.checked .dot { background: #667eea; }
+    .calendar-day.today { border: 2px solid #667eea; }
+    .rank-list { padding: 10px 0; }
+    .rank-item { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid #f0f0f0; }
+    .rank-item:last-child { border-bottom: none; }
+    .rank-num {
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      background: #f0f0f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: bold;
+      color: #666;
+      margin-right: 12px;
+    }
+    .rank-item:nth-child(1) .rank-num { background: linear-gradient(135deg, #FFD700, #FFA500); color: white; }
+    .rank-item:nth-child(2) .rank-num { background: linear-gradient(135deg, #C0C0C0, #A8A8A8); color: white; }
+    .rank-item:nth-child(3) .rank-num { background: linear-gradient(135deg, #CD7F32, #B87333); color: white; }
+    .rank-user { flex: 1; font-size: 14px; color: #333; }
+    .rank-days { font-size: 14px; font-weight: bold; color: #667eea; }
+    .tabs { display: flex; background: white; border-radius: 12px; padding: 4px; margin-bottom: 15px; }
+    .tab {
+      flex: 1;
+      text-align: center;
+      padding: 10px;
+      font-size: 14px;
+      color: #666;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab.active { background: #667eea; color: white; }
+    .loading { text-align: center; padding: 40px; color: white; }
+    .loading .spinner {
+      width: 40px; height: 40px;
+      border: 4px solid rgba(255,255,255,0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 15px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .toast {
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.8);
+      color: white;
+      padding: 15px 30px;
+      border-radius: 8px;
+      font-size: 14px;
+      z-index: 1000;
+    }
+    .user-info { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; }
+    .user-avatar {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      background: #667eea;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 20px;
+    }
+    .user-name { font-size: 14px; color: #333; font-weight: bold; }
+    .empty-tip { text-align: center; padding: 30px; color: #999; }
+    .empty-tip .icon { font-size: 48px; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div v-if="loading" class="loading">
+      <div class="spinner"></div>
+      <div>加载中...</div>
+    </div>
+    <div v-else class="container">
+      <div class="header">
+        <h1>🏃 100 天运动挑战</h1>
+        <p>累计打卡 40 天即为成功</p>
+      </div>
+      <div class="card">
+        <div class="user-info">
+          <div class="user-avatar">{{ userAvatar }}</div>
+          <div>
+            <div class="user-name">{{ userName }}</div>
+            <div style="font-size: 12px; color: #999;">第 {{ dayIndex }} 天 / 共 100 天</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="progress-section">
+          <div class="day-number">{{ totalDays }}</div>
+          <div class="day-label">累计打卡天数</div>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" :style="{ width: progress + '%' }"></div>
+        </div>
+        <div class="progress-text">距离挑战结束还有 {{ remainingDays }} 天</div>
+        <div v-if="isSuccess" class="success-badge">
+          <div class="icon">✅</div>
+          <div class="text">已达成 40 天成就！</div>
+        </div>
+        <div v-else class="target-info">
+          <div class="text">再打卡 {{ targetRemaining }} 天即可成功</div>
+          <div class="sub">累计打卡 40 天算成功</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">今日打卡</div>
+        <div style="text-align: center; color: #999; font-size: 14px; margin-bottom: 10px;">{{ today }}</div>
+        <button class="checkin-btn" :class="{ loading: checkingIn }" :disabled="checkedIn || isSuccess" @click="onCheckIn">
+          {{ checkingIn ? '打卡中...' : (checkedIn ? '✅ 已打卡' : (isSuccess ? '🎉 已完成' : '立即打卡')) }}
+        </button>
+        <div v-if="!checkedIn && !isSuccess">
+          <div class="card-title" style="margin-top: 20px;">选择运动类型</div>
+          <div class="sport-types">
+            <div v-for="sport in sports" :key="sport.id" class="sport-item" :class="{ selected: selectedSport === sport.id }" @click="selectedSport = sport.id">
+              <div class="icon">{{ sport.icon }}</div>
+              <div class="name">{{ sport.name }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">打卡日历</div>
+        <div class="calendar">
+          <div v-for="day in calendarDays" :key="day.date" class="calendar-day" :class="{ checked: day.checkedIn, today: day.isToday }">
+            <div class="day-num">{{ day.day }}</div>
+            <div class="dot"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="tabs">
+          <div class="tab" :class="{ active: rankType === 'total' }" @click="rankType = 'total'">总天数</div>
+          <div class="tab" :class="{ active: rankType === 'continuous' }" @click="rankType = 'continuous'">连续天数</div>
+        </div>
+        <div class="rank-list">
+          <div v-for="(user, index) in rankList" :key="user.user_id" class="rank-item">
+            <div class="rank-num">{{ index + 1 }}</div>
+            <div class="rank-user">{{ user.nickname || '用户' }}</div>
+            <div class="rank-days">{{ rankType === 'total' ? user.total_days : user.continuous_days }}天</div>
+          </div>
+        </div>
+        <div v-if="rankList.length === 0" class="empty-tip">
+          <div class="icon">📊</div>
+          <div>暂无排名数据</div>
+        </div>
+        <div v-if="myRank" style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #f0f0f0;">
+          <div style="text-align: center; color: #666; font-size: 14px;">我的排名：第 {{ myRank }} 名</div>
+        </div>
+      </div>
+    </div>
+    <div v-if="toastMsg" class="toast">{{ toastMsg }}</div>
+  </div>
+
+  <script>
+    const { createApp } = Vue;
+
+    // Supabase 配置
+    const SUPABASE_URL = 'https://mecomizcgaimobfyykde.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_yh_TwTpgIeiGbBmIyAFxmw_UHPZdG5E';
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    createApp({
+      data() {
+        return {
+          loading: true,
+          checkingIn: false,
+          checkedIn: false,
+          isSuccess: false,
+          totalDays: 0,
+          continuousDays: 0,
+          targetRemaining: 40,
+          dayIndex: 1,
+          remainingDays: 99,
+          progress: 1,
+          today: '',
+          selectedSport: 'running',
+          rankType: 'total',
+          rankList: [],
+          myRank: null,
+          calendarDays: [],
+          toastMsg: '',
+          sports: [
+            { id: 'running', name: '跑步', icon: '🏃' },
+            { id: 'walking', name: '走路', icon: '🚶' },
+            { id: 'cycling', name: '骑行', icon: '🚴' },
+            { id: 'gym', name: '健身', icon: '🏋️' },
+            { id: 'yoga', name: '瑜伽', icon: '🧘' },
+            { id: 'basketball', name: '篮球', icon: '🏀' },
+            { id: 'football', name: '足球', icon: '⚽' },
+            { id: 'swimming', name: '游泳', icon: '🏊' }
+          ],
+          userData: null,
+          userId: ''
+        }
+      },
+
+      computed: {
+        userAvatar() { return this.userData?.avatar || '👤'; },
+        userName() { return this.userData?.nickname || '微信用户'; }
+      },
+
+      async mounted() {
+        await this.initUser();
+        await this.loadUserData();
+        this.generateCalendar();
+        await this.loadRankList();
+        this.loading = false;
+      },
+
+      methods: {
+        async initUser() {
+          let userId = localStorage.getItem('checkin_userId');
+          if (!userId) {
+            userId = 'user_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            localStorage.setItem('checkin_userId', userId);
+          }
+          this.userId = userId;
+        },
+
+        async loadUserData() {
+          try {
+            const { data, error } = await supabase
+              .from('users')
+              .select('*')
+              .eq('user_id', this.userId)
+              .single();
+
+            if (error && error.code !== 'PGRST116') {
+              throw error;
+            }
+
+            if (!data) {
+              const newUser = {
+                user_id: this.userId,
+                nickname: '微信用户',
+                total_days: 0,
+                continuous_days: 0,
+                is_success: false,
+                last_checkin_date: null,
+                checkin_history: []
+              };
+
+              const { data: inserted, error: insertError } = await supabase
+                .from('users')
+                .insert([newUser])
+                .select()
+                .single();
+
+              if (insertError) throw insertError;
+
+              this.userData = {
+                nickname: '微信用户',
+                total_days: 0,
+                continuous_days: 0,
+                is_success: false,
+                checkin_history: []
+              };
+            } else {
+              this.userData = {
+                nickname: data.nickname,
+                total_days: data.total_days || 0,
+                continuous_days: data.continuous_days || 0,
+                is_success: data.is_success || false,
+                checkin_history: data.checkin_history || []
+              };
+            }
+
+            this.updateStatus();
+          } catch (error) {
+            console.error('加载用户数据失败:', error);
+            this.showToast('加载失败，请刷新重试');
+          }
+        },
+
+        updateStatus() {
+          const today = new Date();
+          const startDate = new Date('2026-04-25');
+          const diffTime = today.getTime() - startDate.getTime();
+          const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1;
+          
+          this.dayIndex = Math.max(1, Math.min(diffDays, 100));
+          this.remainingDays = Math.max(0, 100 - this.dayIndex);
+          this.progress = (this.dayIndex / 100) * 100;
+          
+          const todayStr = this.formatDateSimple(today);
+          this.checkedIn = this.userData.checkin_history.some(record => record.date === todayStr);
+          
+          this.totalDays = this.userData.total_days || 0;
+          this.isSuccess = this.userData.is_success || false;
+          this.targetRemaining = Math.max(0, 40 - this.totalDays);
+          
+          this.today = this.formatDate(today);
+        },
+
+        async onCheckIn() {
+          if (this.checkedIn || this.isSuccess) return;
+          this.checkingIn = true;
+
+          try {
+            const todayStr = this.formatDateSimple(new Date());
+            const yesterday = new Date();
+            yesterday.setDate(yesterday.getDate() - 1);
+            const yesterdayStr = this.formatDateSimple(yesterday);
+
+            let newContinuousDays = 1;
+            if (this.userData.last_checkin_date === yesterdayStr) {
+              newContinuousDays = (this.userData.continuous_days || 0) + 1;
+            }
+
+            const newTotalDays = (this.userData.total_days || 0) + 1;
+            const newIsSuccess = newTotalDays >= 40 || this.userData.is_success;
+
+            const checkinHistory = [...(this.userData.checkin_history || [])];
+            checkinHistory.push({
+              date: todayStr,
+              sport: this.selectedSport,
+              timestamp: new Date().toISOString()
+            });
+
+            const { error } = await supabase
+              .from('users')
+              .update({
+                total_days: newTotalDays,
+                continuous_days: newContinuousDays,
+                is_success: newIsSuccess,
+                last_checkin_date: todayStr,
+                checkin_history: checkinHistory
+              })
+              .eq('user_id', this.userId);
+
+            if (error) throw error;
+
+            this.userData.total_days = newTotalDays;
+            this.userData.continuous_days = newContinuousDays;
+            this.userData.is_success = newIsSuccess;
+            this.userData.checkin_history = checkinHistory;
+            this.userData.last_checkin_date = todayStr;
+
+            this.checkedIn = true;
+            this.totalDays = newTotalDays;
+            this.isSuccess = newIsSuccess;
+            this.targetRemaining = Math.max(0, 40 - newTotalDays);
+
+            this.showToast(newIsSuccess ? '🎉 恭喜达成 40 天成就！' : '✅ 打卡成功！');
+            
+            this.generateCalendar();
+            await this.loadRankList();
+          } catch (error) {
+            console.error('打卡失败:', error);
+            this.showToast('打卡失败，请重试');
+          } finally {
+            this.checkingIn = false;
+          }
+        },
+
+        generateCalendar() {
+          const calendarDays = [];
+          const today = new Date();
+          
+          for (let i = 13; i >= 0; i--) {
+            const date = new Date(today);
+            date.setDate(date.getDate() - i);
+            
+            const dateStr = this.formatDateSimple(date);
+            const checkedIn = this.userData.checkin_history.some(record => record.date === dateStr);
+            
+            calendarDays.push({
+              date: dateStr,
+              day: date.getDate(),
+              isToday: i === 0,
+              checkedIn
+            });
+          }
+          
+          this.calendarDays = calendarDays;
+        },
+
+        async loadRankList() {
+          try {
+            const orderBy = this.rankType === 'continuous' ? 'continuous_days' : 'total_days';
+            
+            const { data, error } = await supabase
+              .from('users')
+              .select('user_id, nickname, total_days, continuous_days')
+              .order(orderBy, { ascending: false })
+              .limit(50);
+
+            if (error) throw error;
+
+            this.rankList = data || [];
+            
+            const myIndex = this.rankList.findIndex(user => user.user_id === this.userId);
+            this.myRank = myIndex >= 0 ? myIndex + 1 : null;
+          } catch (error) {
+            console.error('加载排行榜失败:', error);
+          }
+        },
+
+        formatDate(date) {
+          const year = date.getFullYear();
+          const month = String(date.getMonth() + 1).padStart(2, '0');
+          const day = String(date.getDate()).padStart(2, '0');
+          const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+          const weekday = weekdays[date.getDay()];
+          return `${year}-${month}-${day} ${weekday}`;
+        },
+
+        formatDateSimple(date) {
+          const year = date.getFullYear();
+          const month = String(date.getMonth() + 1).padStart(2, '0');
+          const day = String(date.getDate()).padStart(2, '0');
+          return `${year}-${month}-${day}`;
+        },
+
+        showToast(msg) {
+          this.toastMsg = msg;
+          setTimeout(() => { this.toastMsg = ''; }, 2000);
+        }
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>
